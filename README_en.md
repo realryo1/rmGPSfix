@@ -42,7 +42,9 @@ The patched function is the shared graph selector, not a front-camera-only path.
 
 Powers Qi devices (earbud cases, phones) from the back of the phone. The stock ROM had a toggle in Settings; EvolutionX has no toggle, but the kernel and charger firmware still support it.
 
-Usage: **with USB unplugged**, open KernelSU → Modules → `gps_incamera_audio_reversecharge_fix` and press the **Action** button (▶) to switch it on or off. While it is on, the module description starts with `[逆充電: オン / Reverse charging: ON]`. Messages from the button are shown in Japanese and English.
+Usage: **with USB unplugged**, open KernelSU → Modules → `gps_incamera_audio_reversecharge_fix` and press the **Action** button (▶) to switch it on or off. While it is on, the module description starts with `[逆充電: オン / Reverse charging: ON]`. Messages from the button are shown in Japanese and English. Long-press the module card to add a home screen shortcut for one-tap switching (checked on KernelSU Next).
+
+<img src="./docs/images/reverse_wls_shortcut.png" alt="Where to long-press" width="360">
 
 It switches off by itself when:
 - no receiver has been on the back for 60 s
