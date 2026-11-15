@@ -13,9 +13,11 @@ NAMES = [
     "apply.sh",
     "izat.conf",
     "audio_module_config_primary.xml",
+    "reverse_wls.sh",
+    "action.sh",
 ]
 
-zip_path = ROOT / "gps_incamera_audio_fix_v3.0.zip"
+zip_path = ROOT / "gps_incamera_audio_reversecharge_fix_v4.0.zip"
 with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zf:
     for name in NAMES:
         path = MOD / name

@@ -2,7 +2,7 @@
 
 [English (README_en.md)](./README_en.md)
 
-EvolutionX（2026-10-10）で、GPS が測位しない問題、インカメラ写真の緑被り、音ゲーの音の遅れ（低遅延出力の欠落）を直す KernelSU モジュールです。配布は [`gps_incamera_audio_fix_v3.0.zip`](./gps_incamera_audio_fix_v3.0.zip) の1つです。
+EvolutionX（2026-10-10）で、GPS が測位しない問題、インカメラ写真の緑被り、音ゲーの音の遅れ（低遅延出力の欠落）を直し、使えなくなっていたワイヤレス逆充電をオン/オフできるようにする KernelSU モジュールです。配布は [`gps_incamera_audio_reversecharge_fix_v4.0.zip`](./gps_incamera_audio_reversecharge_fix_v4.0.zip) の1つです。
 
 | 項目 | 内容 |
 |---|---|
@@ -12,8 +12,8 @@ EvolutionX（2026-10-10）で、GPS が測位しない問題、インカメラ�
 
 ## 入れ方
 
-1. 以前の `gps_incamera_fix`（v2.0）、`rhythm_latency_fix`、`rm11pro_gps_fix`、試験用の `rm11pro_frontcam_wb` が入っていれば外す。id が `gps_incamera_audio_fix` に変わるので、自動では置き換わりません。
-2. KernelSU で [`gps_incamera_audio_fix_v3.0.zip`](./gps_incamera_audio_fix_v3.0.zip) を入れ、再起動する。
+1. 以前の `gps_incamera_audio_fix`（v3.0）、`gps_incamera_fix`（v2.0）、`rhythm_latency_fix`、`rm11pro_gps_fix`、試験用の `rm11pro_frontcam_wb` が入っていれば外す。id が `gps_incamera_audio_reversecharge_fix` に変わるので、自動では置き換わりません。
+2. KernelSU で [`gps_incamera_audio_reversecharge_fix_v4.0.zip`](./gps_incamera_audio_reversecharge_fix_v4.0.zip) を入れ、再起動する。
 3. **設定 → 位置情報 → 位置情報サービス → Google 位置情報の精度** を ON にする。
 4. 屋外で測位を確認する。インカメラの写真は、白いものが緑がからないことを確認する。
 5. 音ゲーを遊ぶなら、rmcontrol（RedMagic の設定アプリ）で **Extra loudness をオフ**、**Touch sampling while gaming を 720 Hz** にする（下の「音声」を参照）。
@@ -60,6 +60,21 @@ EvolutionX（2026-10-10）で、GPS が測位しない問題、インカメラ�
 
 計測の手順と結果は [`docs/audio/progress.md`](./docs/audio/progress.md) にあります。
 
+## ワイヤレス逆充電
+
+背面から Qi 対応機器（イヤホンケース、スマホなど）へ送電する機能です。ストック ROM では設定のトグルで使えましたが、EvolutionX にはこのトグルがありません。カーネルと充電ファームの機能は残っています。
+
+使い方: **USB を抜いた状態で**、KernelSU → モジュール → `gps_incamera_audio_reversecharge_fix` の **アクション** ボタン（▶）を押すと、オンとオフが切り替わります。オンの間は、モジュールの説明文の先頭に `[逆充電: オン / Reverse charging: ON]` と出ます。ボタンを押したときのメッセージは日本語と英語の併記です。
+
+次のどれかで自動的にオフになります。
+- 受電機器が 60 秒載っていない
+- 電池残量が 20% 以下
+- USB を挿した（USB 給電中は充電ファームが送電を受け付けないため、オンにもできません）
+
+iPhone 16e に、約 7.5 V・820 mA（約 6 W）で 13 分間送電できました。そのとき本体の電池は 100% から 94% に減りました。
+
+ストックでは `ZteBatteryService`（`services.jar`）が設定値 `charge_wireless_switch` を見て、`/sys/class/qcom-battery/wireless_boost_en` に `1` / `0` を書いているだけです。モジュールも同じノードを root で書きます。中身は `module/reverse_wls.sh`、ログは `/data/local/tmp/reverse_wls.log` です。
+
 ## モジュールでは直していないこと
 
 - 左下サムネイルは Google フォトではなく Glimpse（`org.lineageos.glimpse`）を直接開きます。画像の既定アプリを変えても切り替わりません。
@@ -73,7 +88,7 @@ EvolutionX（2026-10-10）で、GPS が測位しない問題、インカメラ�
 - `module/` … モジュール本体
 - `scripts/` … `super.img` の差分とカメラ計測。ROM イメージはリポジトリに含まれない
 - `scripts/audio/` … 音声とタッチの遅延の計測スクリプト。録音などの計測データは含まれない
-- `docs/` … 作業記録。GPS とカメラは `sagyou.md` と `frontcam_handoff.md`、音声は `audio/`
+- `docs/` … 作業記録。GPS、カメラ、逆充電は `sagyou.md` と `frontcam_handoff.md`、音声は `audio/`
 
 ## ライセンス
 

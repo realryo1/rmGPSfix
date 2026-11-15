@@ -5,7 +5,7 @@
 元の依頼文: `prsk/docs/plan.md`（非公開）
 
 ファイルの置き場所（2026-11-12 に整理）:
-- この文書と実験用の設定ファイル（`docs/audio/`）、計測・解析スクリプト（`scripts/audio/`）、修正（`module/` の KernelSU モジュール `gps_incamera_audio_fix`）は rmGPSfix リポジトリにある。
+- この文書と実験用の設定ファイル（`docs/audio/`）、計測・解析スクリプト（`scripts/audio/`）、修正（`module/` の KernelSU モジュール `gps_incamera_audio_reversecharge_fix`。v3.0 までは `gps_incamera_audio_fix`）は rmGPSfix リポジトリにある。
 - 計測データ（録音・ログ・スクリーンショット）、公式アプリのバックアップ、APK、端末設定のスナップショットは `prsk/`（独立した非公開の git、rmGPSfix からは除外）にある。文中の `prsk/logs/`、`prsk/backup/`、`prsk/snapshot/` はそこを指す。
 - 文中の `rhythm_latency_fix` は、音声の修正を単独で入れていた旧モジュール（v0.1）。v3.0 で `gps_incamera_audio_fix` に統合した。
 

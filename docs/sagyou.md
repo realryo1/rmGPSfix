@@ -7,6 +7,7 @@ RedMagic 11 Pro（NX809J）の EvolutionX A17（2026-10-10、MinimalGApps）で�
 - **GPS:** 修正済み。`xtra-daemon` の二重起動を止め、上限で止まった `xtra.sqlite` を初回だけ作り直す。
 - **インカメラ写真の緑被り:** 修正済み。非 ZSL を避け、2304×1728 で現像して 4608×3456 に拡大する。細かい模様はフル読み出しより柔らかい。パッチは全カメラ共通で、アウトカメラの高解像度モードは未確認。
 - **未修正:** 左下サムネイルは Glimpse を直接開く。「撮影中、デバイスをしっかり握ってください」が出ている間は JPEG がまだ無い。
+- **ワイヤレス逆充電:** 使えるようにした（`gps_incamera_audio_reversecharge_fix` v4.0）。カーネルと充電ファームは生きていて、ストックの UI とサービスが無いだけだった。KernelSU のアクションボタンで `wireless_boost_en` を切り替える（マイルストーン18）。
 - **クイック設定のファンタイルの反応が悪い:** rmcontrol の不具合ではなく、SystemUI がカスタムタイルを同時に 3 つまでしかバインドしないため。カスタムタイルを減らすか、自作アプリのタイルを ACTIVE_TILE にすれば直る（マイルストーン17）。
 - **未実施:** ストック ROM での同じ計測。Quad CFA の経路のまま OFE にホワイトバランスを掛ける案。
 
@@ -39,6 +40,10 @@ GPS
 クイック設定
 
 17. ファンタイルの反応が悪い（カスタムタイルのバインド枠）
+
+逆充電
+
+18. ワイヤレス逆充電を戻す（v4.0）
 
 ## ルール
 ・日本語で返答
@@ -236,3 +241,20 @@ GPS
 - **rmcontrol 側の小さな問題**: タイル表示はシェードを開いたときと押したときにしか更新されない。Auto 中に `hwcontrol` が速度を変えても表示は古いまま。
 - **計測方法**: `cmd statusbar expand-settings` の後に `cmd statusbar click-tile com.nubia.rmcontrol/.FanTile` を送り、端末上のシェルで `getprop` と `/sys/kernel/fan/*`、バインド中のタイルサービスを 50〜100ms 間隔で記録した。シェードが閉じているときの `click-tile` は、開くまで届かない。
 - **端末の状態**: テスト後にファンを Off（`fan.level=0`、`fan_auto=0`）に戻し、`/data/local/tmp` の一時スクリプトは削除済み。
+
+## マイルストーン18: ワイヤレス逆充電を戻す（v4.0） (2026-11-15)
+- **症状**: ストックでは設定のトグルで背面から Qi 機器へ送電できたが、EvolutionX には UI が無い。
+- **カーネル側は生きている**: `/sys/class/qcom-battery/` に `wireless_boost_en`（書き込み）と `wls_boost_state` / `wls_boost_connect` / `wls_boost_vout` / `wls_boost_iout` / `wls_boost_vrect` / `wls_boost_dietemp`（読み取り）がある。`qti_battery_charger.ko` は値を ADSP の充電ファームに渡すだけ（dmesg に `wireless_boost_en_store =1`）。無線充電 IC も応答している（`wireless_fw_version=0x31`）。
+- **ストックの仕組み**: `services.jar` の `ZteBatteryService$SettingsObserver.update` が、`Settings.Global charge_wireless_switch` の変化で `wireless_boost_en` に `1` / `0` を書く。ほかに書くノードは無い。`checkWirelessState` は `wls_boost_state` を UI 用の `charge_wireless_state` に写すだけ。ストックの `init.vendor.rc` は `wireless_boost_en` を `root:system 0664` にする。EvolutionX にも同じ行はあるが、実機は `root root 0644` のままで、書く者がいない。
+- **実機確認**（受電側は iPhone 16e）:
+  - USB を挿したまま `1` を書くと、ファームが受け付けない。読み返しは `0`、`wls_boost_state=2`。
+  - USB を抜いて `1` を書くと、すぐ `state=1 connect=1`、`vout≈7500 mV`、`iout≈820 mA`（約 6 W）、IC 温度 28〜30℃。13 分で本体の電池は 100% → 94%。
+  - 送電中に USB を挿すと、ファームが自分で止める（`wireless_boost_en` が `0` に戻り、`state=2`、`connect=0`）。
+  - 送電中は `qcom-battery/usb_present` が `1` になるので、有線の判定に使えない。`power_supply/usb/online` は送電中 `0`、ケーブルを挿すと `1` になる。
+- **モジュール（v4.0）**: 逆充電を加えたので id を `gps_incamera_audio_reversecharge_fix` に変えた（v3.0 の `gps_incamera_audio_fix` は自動では置き換わらない）。 `module/reverse_wls.sh` と `module/action.sh` を追加。KernelSU のアクションボタンで切り替える。
+  - オン: USB 給電中（`usb/online=1`）または電池 20% 以下なら断る。`1` を書いて読み返し、`1` でなければ断る。監視ループを `setsid` で裏に起こし、`module.prop` の description の先頭に `[逆充電: オン / Reverse charging: ON]` を付ける。メッセージは日英併記。
+  - 監視（2 秒ごと、送電中だけ wakelock `reverse_wls` を持つ）: 読み返しが `0`（ファームが止めた）、`usb/online=1`、電池 20% 以下、`connect=0` が 60 秒続く、のどれかで `0` を書いて終わる。スリープ中は `sleep` が進まず、確認が 1 分以上空いたため wakelock を持つ。
+  - 起動時（`service.sh`）は `0` にそろえる。
+- **通知は使わない**: `cmd notification post` で出せるが、この Android の `cmd notification` には消すコマンドが無い。
+- **確認**: アクションボタンで送電の開始と停止を確認し、USB を挿したときの自動オフも動いた（ログ `firmware stopped (state=2)`）。60 秒放置での自動オフは未確認。
+- **調べ方**: ストックの `super.img` から `scripts/camdebug/dump_part.py` でパーティションを書き出し、WSL の erofs-utils 1.9 で展開した。`services.jar` は androguard で逆アセンブルした。

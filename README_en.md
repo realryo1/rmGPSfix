@@ -2,7 +2,7 @@
 
 [日本語 (README.md)](./README.md)
 
-A KernelSU module that fixes non-working GPS, green-tinted front-camera photos, and late game audio (a missing low-latency output) on EvolutionX (2026-10-10). One download: [`gps_incamera_audio_fix_v3.0.zip`](./gps_incamera_audio_fix_v3.0.zip).
+A KernelSU module that fixes non-working GPS, green-tinted front-camera photos, and late game audio (a missing low-latency output) on EvolutionX (2026-10-10), and brings back an on/off switch for reverse wireless charging. One download: [`gps_incamera_audio_reversecharge_fix_v4.0.zip`](./gps_incamera_audio_reversecharge_fix_v4.0.zip).
 
 | Item | Details |
 |---|---|
@@ -12,8 +12,8 @@ A KernelSU module that fixes non-working GPS, green-tinted front-camera photos, 
 
 ## Install
 
-1. Remove `gps_incamera_fix` (v2.0), `rhythm_latency_fix`, `rm11pro_gps_fix` and the test module `rm11pro_frontcam_wb` if they are installed. The id is now `gps_incamera_audio_fix`, so they are not replaced automatically.
-2. Flash [`gps_incamera_audio_fix_v3.0.zip`](./gps_incamera_audio_fix_v3.0.zip) in KernelSU and reboot.
+1. Remove `gps_incamera_audio_fix` (v3.0), `gps_incamera_fix` (v2.0), `rhythm_latency_fix`, `rm11pro_gps_fix` and the test module `rm11pro_frontcam_wb` if they are installed. The id is now `gps_incamera_audio_reversecharge_fix`, so they are not replaced automatically.
+2. Flash [`gps_incamera_audio_reversecharge_fix_v4.0.zip`](./gps_incamera_audio_reversecharge_fix_v4.0.zip) in KernelSU and reboot.
 3. Turn **Settings → Location → Location services → Google Location Accuracy** ON.
 4. Check a fix outdoors. A white subject in a front-camera photo should keep its blue instead of turning green.
 5. For rhythm games, open rmcontrol (the RedMagic settings app), turn **Extra loudness off** and set **Touch sampling while gaming to 720 Hz** (see “Audio” below).
@@ -37,6 +37,21 @@ On a checked photo, a blue plush eye was about RGB [36, 78, 120] and white fabri
 Fine detail is softer than a full Quad CFA readout. The sensor is Quad Bayer, so its optical resolution is about 4MP. The difference from a full readout was not measured against the stock ROM.
 
 The patched function is the shared graph selector, not a front-camera-only path. Ordinary rear photos do not use this non-ZSL path, so they stay as they are. A rear high-resolution mode that uses the same flag would also fall back to the 4MP path. That mode was not rechecked after the patch.
+
+## Reverse wireless charging
+
+Powers Qi devices (earbud cases, phones) from the back of the phone. The stock ROM had a toggle in Settings; EvolutionX has no toggle, but the kernel and charger firmware still support it.
+
+Usage: **with USB unplugged**, open KernelSU → Modules → `gps_incamera_audio_reversecharge_fix` and press the **Action** button (▶) to switch it on or off. While it is on, the module description starts with `[逆充電: オン / Reverse charging: ON]`. Messages from the button are shown in Japanese and English.
+
+It switches off by itself when:
+- no receiver has been on the back for 60 s
+- the battery is at 20% or less
+- USB is plugged in (the charger firmware refuses to transmit while USB power is present, so it cannot be switched on then either)
+
+Measured: about 7.5 V × 820 mA (about 6 W) into an iPhone 16e for 13 minutes, with the phone's battery going from 100% to 94%.
+
+On stock, `ZteBatteryService` (`services.jar`) watches the setting `charge_wireless_switch` and writes `1` / `0` to `/sys/class/qcom-battery/wireless_boost_en`, nothing more. The module writes the same node as root. See `module/reverse_wls.sh`; the log is `/data/local/tmp/reverse_wls.log`.
 
 ## Not in this module
 
@@ -73,7 +88,7 @@ Procedures and results are in [`docs/audio/progress.md`](./docs/audio/progress.m
 - `module/` — the module
 - `scripts/` — `super.img` diffs and camera measurements. ROM images are not in this repository
 - `scripts/audio/` — audio and touch latency measurement scripts. Recordings and other measurement data are not included
-- `docs/` — work logs (Japanese): `sagyou.md` and `frontcam_handoff.md` for GPS and camera, `audio/` for audio
+- `docs/` — work logs (Japanese): `sagyou.md` and `frontcam_handoff.md` for GPS, camera and reverse charging, `audio/` for audio
 
 ## License
 

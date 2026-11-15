@@ -12,7 +12,7 @@ SPDX-License-Identifier: BSD-3-Clause-Clear
         <mixPort name="low_latency_out" role="source" flags="FAST PRIMARY" maxOpenCount="2" maxActiveCount="2">
             <profile samplingRates="48000" channelLayouts="LAYOUT_STEREO" formatType="PCM" pcmType="INT_16_BIT" />
         </mixPort>
-        <!-- gps_incamera_audio_fix: Qualcomm base config has this port; the sku_canoe config dropped it -->
+        <!-- gps_incamera_audio_reversecharge_fix: Qualcomm base config has this port; the sku_canoe config dropped it -->
         <mixPort name="raw_out" role="source" flags="FAST RAW">
             <profile samplingRates="48000" channelLayouts="LAYOUT_STEREO" formatType="PCM" pcmType="INT_16_BIT" />
         </mixPort>
