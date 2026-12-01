@@ -8,6 +8,7 @@ RedMagic 11 Pro（NX809J）の EvolutionX A17（2026-10-10、MinimalGApps）で�
 - **インカメラ写真の緑被り:** 修正済み。非 ZSL を避け、2304×1728 で現像して 4608×3456 に拡大する。細かい模様はフル読み出しより柔らかい。パッチは全カメラ共通で、アウトカメラの高解像度モードは未確認。
 - **未修正:** 左下サムネイルは Glimpse を直接開く。「撮影中、デバイスをしっかり握ってください」が出ている間は JPEG がまだ無い。
 - **ワイヤレス逆充電:** 使えるようにした（`gps_incamera_audio_reversecharge_fix` v4.0）。カーネルと充電ファームは生きていて、ストックの UI とサービスが無いだけだった。KernelSU のアクションボタンで `wireless_boost_en` を切り替える（マイルストーン18）。
+- **通知がときどき届かない（再起動するとまとめて届く）:** 端末の不具合ではない。Tailscale の VPN に GMS が入っていたため。Tailscale の除外アプリに Google Play 開発者サービスを入れて直した（マイルストーン19）。
 - **クイック設定のファンタイルの反応が悪い:** rmcontrol の不具合ではなく、SystemUI がカスタムタイルを同時に 3 つまでしかバインドしないため。カスタムタイルを減らすか、自作アプリのタイルを ACTIVE_TILE にすれば直る（マイルストーン17）。
 - **未実施:** ストック ROM での同じ計測。Quad CFA の経路のまま OFE にホワイトバランスを掛ける案。
 
@@ -44,6 +45,10 @@ GPS
 逆充電
 
 18. ワイヤレス逆充電を戻す（v4.0）
+
+通知
+
+19. 通知がときどき届かない（Tailscale と FCM）
 
 ## ルール
 ・日本語で返答
@@ -258,3 +263,22 @@ GPS
 - **通知は使わない**: `cmd notification post` で出せるが、この Android の `cmd notification` には消すコマンドが無い。
 - **確認**: アクションボタンで送電の開始と停止を確認し、USB を挿したときの自動オフも動いた（ログ `firmware stopped (state=2)`）。60 秒放置での自動オフは未確認。
 - **調べ方**: ストックの `super.img` から `scripts/camdebug/dump_part.py` でパーティションを書き出し、WSL の erofs-utils 1.9 で展開した。`services.jar` は androguard で逆アセンブルした。
+
+## マイルストーン19: 通知がときどき届かない（Tailscale と FCM） (2026-12-01)
+- **症状**: 通知がときどき届かない。再起動すると溜まっていた分がまとめて届く。
+- **原因**: FCM の常時接続（GMS の `GcmService` から mtalk.google.com:5228）が切れたまま戻らない。調べたときは起動から 11.5 時間、そのうち 11:16 から約 10 時間つながっていなかった。
+  - Tailscale（`com.tailscale.ipn`）が常時接続 VPN で、GMS（uid 10537）も VPN の対象だった。Exit Node は使っていないので、`tun1` のルートは tailnet 宛て（100.x、`fd7a:115c:a1e0::/48` など）だけで、デフォルトルートが無い。
+  - WiFi とモバイル回線が切り替わると、GMS は `McsConnection{GcmNetwork{102 VPN(17) ...}, isVpnConnected=true}` のように、ソケットを VPN のネットワークに縛ってつなぐ。VPN のルーティングテーブルには外へ出る経路が無いので、数 ms で `Failed connection err:3` になる。
+  - root で確かめた結果: `ip route get <Google の IP> mark 0x10066 uid 10537`（VPN に縛ったとき）は `Network is unreachable`。縛らないとき、WiFi に縛ったときは wlan0 経由で届く。
+  - 失敗が続くと、再接続の間隔が延びて 4 時間になる（`Next backoff interval per network: ... PT4H`）。その間の通知はサーバー側に溜まる。
+  - 再起動後は Tailscale より先に GMS が WiFi に直接つなぐので、溜まっていた分が届く。WiFi とモバイル回線の切り替え（家を出入りしたときなど）がきっかけになるので「ときどき」起きる。
+- **対処**: Tailscale → Settings → App split tunneling で Google Play 開発者サービス（`com.google.android.gms`）を除外する。GMS が tailnet 内の機器に届く必要はない。モジュールでは直していない。
+- **確認**: 除外後、VPN の対象 uid から 10537 が外れ（`Uids: <{0-10536, 10538-10587, ...}>`）、`GcmService` が `GcmNetwork{111 WiFi(1)}` で `Connected`（`connected=mtalk.google.com/...:5228`）になった。溜まっていた通知（Discord 18 件、X 8 件ほか）が直後に届いた。WiFi とモバイル回線の切り替えのあとも接続が続くかは未確認。
+- **溜まっていた分が届いても通知センターに出なかった件**: 端末側の問題ではない。`dumpsys notification` の Usage Stats で見ると、
+  - X、Gmail、Google フォト、Teams などはアプリの通知がオフ（`importance=NONE`）。X は 29 件出そうとして 18 件ブロックされていた。
+  - Discord は通知の権限、各チャンネル、待機バケット（10 = ACTIVE）に問題がないのに、FCM を 18 件受け取って通知を 1 件も出そうとしていない（`numEnqueuedByApp` に出てこない）。既読の同期用の通知や、他の端末でアクティブなときの抑止など、アプリ側の判断と考えられる。
+  - LINE は通知が出ていた（2 件）。
+  - Muse（`com.facebook.aura`）宛ては、再接続後に溜まっていた分が 1 件も無かった。切断中に送られた分は有効期限（TTL）が切れて捨てられた可能性がある。
+- **実際に届くか確認**: Muse で 30 秒後に通知が来るよう指定すると、21:15:02 に WiFi 直の接続（`net=1`）で FCM を受け取り、通知が出た（`priority=HIGH`、配送 9ms）。
+- **ポップアップが出なかった件（別の原因）**: `settings get global heads_up_notifications_enabled` が `0` で、全アプリのポップアップがオフだった。誤って切り替えたと思われる。設定 → EvolutionX の「通知」→ Heads Up の「ヘッドアップ」で戻せる（今回は adb で `1` にした）。ミュート（着信音・通知音の消音）はポップアップに関係しない。同じ画面の「通知制限」（`less_boring_heads_up`）は、オンにするとアラーム・通話・メッセージアプリだけがポップアップする別の設定で、今回はオフだった。
+- **調べ方**: `adb shell dumpsys activity service com.google.android.gms/.gcm.GcmService` で接続状態と接続履歴を見る。`Not connected` と `Reconnect Scheduler Alarm` が出ていたら切れている。
